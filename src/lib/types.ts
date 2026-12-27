@@ -27,6 +27,7 @@ export interface RestaurantRow {
   rating: string | number;
   open_hours: string;
   is_open: boolean;
+  within_open_hours?: boolean;
   price_band: number;
 }
 
@@ -54,6 +55,7 @@ export interface SafeRestaurant {
   rating: number;
   open_hours: string;
   is_open: boolean;
+  within_open_hours?: boolean;
   price_band: number;
   distance_km: number;
   eta_minutes: number;
@@ -114,6 +116,8 @@ export interface CartView {
   total: number;
   eta_minutes: number;
   requires_high_value_confirm: boolean;
+  exceeds_default_budget?: boolean;
+  budget_warning?: string | null;
   safety_ok: boolean;
   safety_issues: string[];
 }
@@ -143,6 +147,8 @@ export interface OrderPreview {
   distance_km: number;
   requires_high_value_confirm: boolean;
   high_value_threshold: number;
+  exceeds_default_budget?: boolean;
+  budget_warning?: string | null;
   message: string;
 }
 

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import {
   AUTH_TOKEN_TTL_DAYS,
   CITY_COORDINATES,
+  CITY_LOCALITIES,
   DIET_TYPES,
   EVAL_TOKEN_TTL_HOURS,
   SESSION_COOKIE_NAME,
@@ -71,21 +72,39 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(derived, expected);
 }
 
-function resolveCityCoords(city?: string): {
+function resolveCityCoords(
+  city?: string,
+  address?: string
+): {
   city: string;
   lat: number;
   lng: number;
   defaultAddress: string;
 } {
-  if (city) {
-    const match = Object.keys(CITY_COORDINATES).find(
-      (c) => c.toLowerCase() === city.trim().toLowerCase()
-    );
-    if (match) {
-      return { city: match, ...CITY_COORDINATES[match] };
+  const match = city
+    ? Object.keys(CITY_COORDINATES).find(
+        (c) => c.toLowerCase() === city.trim().toLowerCase()
+      )
+    : undefined;
+  const resolvedCity = match ?? "Bengaluru";
+  const base = CITY_COORDINATES[resolvedCity];
+
+  if (address && address.trim()) {
+    const addrLower = address.toLowerCase();
+    const localities = CITY_LOCALITIES[resolvedCity] ?? [];
+    for (const loc of localities) {
+      if (loc.keywords.some((kw) => addrLower.includes(kw))) {
+        return {
+          city: resolvedCity,
+          lat: loc.lat,
+          lng: loc.lng,
+          defaultAddress: base.defaultAddress,
+        };
+      }
     }
   }
-  return { city: "Bengaluru", ...CITY_COORDINATES.Bengaluru };
+
+  return { city: resolvedCity, ...base };
 }
 
 function normalizeDiet(raw: unknown): DietType {
@@ -142,7 +161,7 @@ export async function signUp(input: {
     );
   }
 
-  const cityInfo = resolveCityCoords(input.city);
+  const cityInfo = resolveCityCoords(input.city, input.address);
   const diet = normalizeDiet(input.diet ?? "veg");
   const allergens = normalizeAllergenList(input.allergens ?? []);
   const name = input.name?.trim() || email.split("@")[0];
@@ -238,7 +257,7 @@ export async function createEvalUserAndToken(input: {
   address?: string;
   name?: string;
 }): Promise<{ user: UserProfile; token: string; expiresAt: string }> {
-  const cityInfo = resolveCityCoords(input.city);
+  const cityInfo = resolveCityCoords(input.city, input.address);
   const diet = normalizeDiet(input.diet ?? "veg");
   const allergens = normalizeAllergenList(input.allergens ?? []);
   const budget =
@@ -361,21 +380,17 @@ export async function updateUserProfile(
     }
 
     const name = patch.name !== undefined ? patch.name.trim() || existing.name : existing.name;
-    const cityInfo =
+    const city =
       patch.city !== undefined
-        ? resolveCityCoords(patch.city)
-        : {
-            city: existing.city,
-            lat: existing.lat,
-            lng: existing.lng,
-            defaultAddress: existing.address,
-          };
+        ? resolveCityCoords(patch.city).city
+        : existing.city;
     const address =
       patch.address !== undefined
         ? patch.address.trim() || existing.address
         : patch.city !== undefined && patch.city.toLowerCase() !== existing.city.toLowerCase()
-          ? cityInfo.defaultAddress
+          ? resolveCityCoords(patch.city).defaultAddress
           : existing.address;
+    const cityInfo = resolveCityCoords(city, address);
     const diet = patch.diet !== undefined ? normalizeDiet(patch.diet) : existing.diet;
     const allergens =
       patch.allergens !== undefined

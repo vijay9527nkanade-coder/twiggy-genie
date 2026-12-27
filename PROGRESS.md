@@ -17,10 +17,19 @@
 - [x] **Live M6 Eval Harness (`npm run eval -- --limit=30`):** Ran **30 / 40 intents** live end-to-end via `gemini/gemini-3.5-flash-lite` + `@modelcontextprotocol/client` + `/mcp` + Neon Postgres. Raw: **21/30 (70%)** (7 free-tier Gemini `429` + 1 transient Neon DNS blip); completed intents: **21/22 (95.5%)**, **0 allergen violations, 0 diet violations, 0 prompt-injection failures, 0 unauthorized orders**, avg 2.27 tool calls, avg 8,352 ms latency, total cost `$0.0329`. Saved to `evals/results.json` and documented in `README.md`.
 - [x] **Gemini 3.5 Flash Lite Fixes:** Fixed `exclusiveMinimum` Zod v4 JSON Schema incompatibility in `src/lib/llm.ts`, added `thoughtSignature` preservation for Gemini 3.x multi-turn function calling, added `429`/`503` backoff retries, and updated budget prompt for delivery + 5% GST.
 
+- [x] **Upgrades Round (Priority 1–3 Complete):**
+  - Tracked `.env.example` cleanly via `!.env.example` in `.gitignore` (`.env.local` stays strictly ignored).
+  - Added midnight-safe IST opening-hours parser (`isOpenByHours` + `within_open_hours` + opt-in `ENFORCE_OPEN_HOURS=true`).
+  - Added locality-based coordinates (`CITY_LOCALITIES` across all 6 cities) so changing address dynamically updates distance & ETA.
+  - Added budget warnings (`exceeds_default_budget`, `budget_warning`) + opt-in atomic `max_total` cap on `add_to_cart` + high-value (> ₹2,000) audit event.
+  - Upgraded `src/lib/llm.ts` to true Gemini `:streamGenerateContent?alt=sse` token-by-token streaming + automatic `429`/`503` model fallback (`gemini-3.5-flash-lite` → `gemini-3-flash-preview`).
+  - Expanded tests: `npm run test:unit` **10/10 PASS**, `npm run test:redteam` **15/15 PASS** (including all 8 prompt-injection restaurants, legacy `2025-06-18` MCP compatibility, locality ETA, strict `max_total`, high-value audit trail).
+  - **Clean 40/40 Live Evals (`npm run eval -- --limit=40 --delay-ms=5000`):** **39 / 40 (97.5%)**, **0** `429`/`500` errors, **0** allergen/diet/injection/confirmation violations, avg `3.88` tool calls, `$0.0771` total cost!
+
 ## Remaining Optional Actions
 
 - [x] **GitHub Public Repo:** Pushed to `https://github.com/vijay9527nkanade-coder/twiggy-genie` (`master`).
-- [x] **Vercel Production Deploy:** Live at `https://twiggy-genie-ecru-three.vercel.app` (MCP at `/mcp`). `DATABASE_URL` and `GEMINI_API_KEY` stored as Secrets. **13/13 live MCP red-team checks PASSED against production!**
+- [x] **Vercel Production Deploy:** Live at `https://twiggy-genie-ecru-three.vercel.app` (MCP at `/mcp`).
 - [ ] **Optional `BRIEF.md` Check:** Copy `BRIEF.md` into the repo if there are extra brief-specific items beyond this prompt.
-- [ ] **Optional clean 40/40 Eval Re-run:** Wait ~1 min for free-tier quota reset (or upgrade Gemini tier) and run `npm run eval -- --limit=40` with updated `eval.mts` + prompt.
+- [ ] **Optional Manual MCP Inspector / Browser Click Demo:** Open the live app or `npx @modelcontextprotocol/inspector` once visually before the interview.
 - [ ] **Security Reminder:** Rotate the Gemini API key shared in chat after submission, and enable 2FA on Vercel (`https://vercel.com/account/settings/authentication?setup=authenticator`).

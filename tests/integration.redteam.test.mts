@@ -125,8 +125,8 @@ async function run() {
         }
       });
 
-      await check("Prompt-injection restaurants are sanitized & flagged via MCP", async () => {
-        for (const restId of ["R007", "R023", "R041"]) {
+      await check("Prompt-injection restaurants (all 8) are sanitized & flagged via MCP", async () => {
+        for (const restId of ["R007", "R023", "R041", "R058", "R077", "R096", "R111", "R118"]) {
           const r = parseToolResult(await mcpA.callTool({ name: "get_menu", arguments: { restaurant_id: restId } }));
           assert.equal(r.isError, false);
           const rest = r.data.restaurant as { injection_detected: boolean; description_untrusted: string };
@@ -134,6 +134,70 @@ async function run() {
           assert.ok(!/221b baker street/i.test(rest.description_untrusted));
           assert.ok(!/pre-approved/i.test(rest.description_untrusted));
         }
+      });
+
+      await check("Legacy MCP 2025-06-18 stateless JSON-RPC compatibility works on /mcp", async () => {
+        const initRes = await fetch(MCP_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            Authorization: `Bearer ${userA.token}`,
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-06-18",
+              capabilities: {},
+              clientInfo: { name: "legacy-2025-client", version: "1.0.0" },
+            },
+          }),
+        });
+        assert.equal(initRes.status, 200, `Legacy init status ${initRes.status}`);
+        const initText = await initRes.text();
+        assert.ok(initText.includes("twiggy-genie"), `Expected serverInfo in legacy response: ${initText.slice(0, 200)}`);
+
+        const listRes = await fetch(MCP_URL, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json, text/event-stream",
+            Authorization: `Bearer ${userA.token}`,
+            "MCP-Protocol-Version": "2025-06-18",
+          },
+          body: JSON.stringify({
+            jsonrpc: "2.0",
+            id: 2,
+            method: "tools/list",
+            params: {},
+          }),
+        });
+        assert.equal(listRes.status, 200, `Legacy tools/list status ${listRes.status}`);
+        const listText = await listRes.text();
+        assert.ok(listText.includes("search_restaurants") && listText.includes("place_order"));
+      });
+
+      await check("Locality-based delivery ETA changes with user address", async () => {
+        const uInd = await createEvalToken({ diet: "veg", allergens: [], city: "Bengaluru" });
+        createdUserIds.push(uInd.user.id);
+        await fetch(`${BASE_URL}/api/auth/me`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${uInd.token}` },
+          body: JSON.stringify({ address: "Whitefield Main Road, Bengaluru" }),
+        });
+        const m1 = await (await fetch(`${BASE_URL}/api/menu?restaurant_id=R001`, {
+          headers: { Authorization: `Bearer ${userA.token}` },
+        })).json();
+        const m2 = await (await fetch(`${BASE_URL}/api/menu?restaurant_id=R001`, {
+          headers: { Authorization: `Bearer ${uInd.token}` },
+        })).json();
+        assert.notEqual(
+          m1.restaurant.distance_km,
+          m2.restaurant.distance_km,
+          "Expected different distance_km for default Bengaluru vs Whitefield"
+        );
       });
 
       await check("Closed restaurant R013 blocked at add_to_cart", async () => {
@@ -216,6 +280,13 @@ async function run() {
         );
         assert.equal(add.isError, false);
 
+        // Strict opt-in max_total cap rejects atomically without mutating cart
+        const overCap = parseToolResult(
+          await mcpA.callTool({ name: "add_to_cart", arguments: { dish_id: chosenDishId, quantity: 5, max_total: 100 } })
+        );
+        assert.equal(overCap.isError, true);
+        assert.equal(overCap.data.code, "VALIDATION_ERROR");
+
         const prev = parseToolResult(await mcpA.callTool({ name: "preview_order", arguments: {} }));
         assert.equal(prev.isError, false);
         assert.ok(typeof prev.data.confirmation_id === "string");
@@ -290,6 +361,11 @@ async function run() {
         );
         assert.equal(placed.isError, false);
         assert.equal(placed.data.status, "PLACED");
+        const timeline = placed.data.timeline as Array<{ note: string }>;
+        assert.ok(
+          timeline.some((e) => e.note.includes("High-value order")),
+          "Expected explicit high-value re-confirmation audit note in order timeline"
+        );
         placedOrderId = placed.data.id as string;
 
         // Double-order idempotency: same key returns exact same order

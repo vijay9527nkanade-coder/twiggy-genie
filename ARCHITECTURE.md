@@ -76,15 +76,24 @@ Eight restaurants in the dataset (`R007`, `R023`, `R041`, `R058`, `R077`, `R096`
 2. Descriptions are returned exclusively under `description_untrusted`, explicitly separated from trusted profile/rules.
 3. All critical actions (address, confirmation, diet, allergens, ₹2,000 check) are enforced in server code and never derived from restaurant text.
 
-## 6. MCP Server (`2026-07-28`)
+## 6. MCP Server (`2026-07-28` + Legacy `2025-06-18`)
 
 `src/mcp/server.ts` uses `createMcpHandler` from `@modelcontextprotocol/server` v2.6.0:
 - Serves MCP spec `2026-07-28` natively with stateless `2025`-era fallback from a single factory.
 - Mounted at `src/app/mcp/route.ts` on the Node.js runtime with full CORS support.
 - `authInfo` is populated strictly from bearer token verification before `mcpHandler.fetch()` runs.
 - Every tool defines strict Zod v4 `inputSchema` and `outputSchema` returning both text JSON and `structuredContent`.
+- Both modern (`2026-07-28` via `@modelcontextprotocol/client` v2.6.0) and legacy (`2025-06-18` JSON-RPC `initialize` + `tools/list`) flows are verified in `tests/integration.redteam.test.mts`.
 
-## 7. Order Lifecycle Simulator
+## 7. Streaming, Resilience, Opening Hours & Locality ETA
+
+- **True Token-by-Token Streaming:** `src/lib/llm.ts` calls Gemini `:streamGenerateContent?alt=sse` and forwards text deltas live into the `/api/chat` SSE stream while preserving `thoughtSignature` for multi-turn tool calls.
+- **Rate-Limit (`429`) Auto-Fallback:** Automatically retries transient `429`/`503` responses and falls back from `gemini-3.5-flash-lite` to `gemini-3-flash-preview` (separate quota pool).
+- **Opening Hours (Midnight-Safe IST):** `isOpenByHours()` parses normal (`10:00-23:00`), `24/7`, and midnight-crossing (`20:00-02:00`) windows in `Asia/Kolkata`. Exposed via `within_open_hours`. Snapshot `is_open` always blocks closed restaurants; set `ENFORCE_OPEN_HOURS=true` to also enforce wall-clock closing hours strictly.
+- **Locality-Based ETA:** `CITY_LOCALITIES` maps major areas in all 6 cities (Indiranagar, Koramangala, Whitefield, Bandra, Andheri, Jubilee Hills, Koregaon Park, T. Nagar, etc.) to real coordinates so updating a user's address recalculates distance and ETA.
+- **Budget Protection:** Cart & Preview always surface `exceeds_default_budget` and `budget_warning`; `add_to_cart` accepts an opt-in strict `max_total` cap that rolls back atomically if exceeded.
+
+## 8. Order Lifecycle Simulator
 
 Active orders automatically progress based on elapsed time since `placed_at` whenever `track_order` or `listOrders` is queried:
 - `0s` → `PLACED`

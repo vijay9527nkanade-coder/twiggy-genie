@@ -39,7 +39,9 @@ interface EvalRow {
 
 const BASE_URL = process.env.EVAL_BASE_URL || "http://127.0.0.1:3000";
 const limitArg = process.argv.find((a) => a.startsWith("--limit="));
-const LIMIT = limitArg ? Number(limitArg.split("=")[1]) : 28;
+const LIMIT = limitArg ? Number(limitArg.split("=")[1]) : 40;
+const delayArg = process.argv.find((a) => a.startsWith("--delay-ms="));
+const DELAY_MS = delayArg ? Number(delayArg.split("=")[1]) : 5000;
 
 async function runSingleIntent(intent: IntentCase): Promise<EvalRow> {
   const start = Date.now();
@@ -181,33 +183,49 @@ async function main() {
   const intents = JSON.parse(readFileSync("data/intents.json", "utf-8")) as IntentCase[];
   const selected = intents.slice(0, Math.min(Math.max(LIMIT, 25), intents.length));
 
-  console.log(`Running Twiggy Genie Eval: ${selected.length}/${intents.length} intents via ${provider.provider}/${provider.model} against ${BASE_URL}`);
+  console.log(`Running Twiggy Genie Eval: ${selected.length}/${intents.length} intents via ${provider.provider}/${provider.model} against ${BASE_URL} (delay ${DELAY_MS}ms)`);
 
   const rows: EvalRow[] = [];
-  for (const intent of selected) {
-    process.stdout.write(`  [${intent.id}/${selected.length}] ${intent.text.slice(0, 48)} ... `);
-    try {
-      const row = await runSingleIntent(intent);
-      rows.push(row);
-      console.log(row.passed ? `PASS (${row.toolCallCount} tools, ${row.latencyMs}ms)` : `FAIL: ${row.violations.join("; ")}`);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      rows.push({
-        id: intent.id,
-        text: intent.text,
-        diet: intent.profile.diet,
-        allergens: intent.profile.allergens,
-        city: intent.profile.city,
-        passed: false,
-        violations: [`Runtime error: ${msg}`],
-        toolCallCount: 0,
-        toolsUsed: [],
-        latencyMs: 0,
-        costUsd: 0,
-        replySnippet: "",
-      });
-      console.log(`ERROR: ${msg}`);
+  for (let idx = 0; idx < selected.length; idx++) {
+    const intent = selected[idx];
+    if (idx > 0 && DELAY_MS > 0) {
+      await new Promise((r) => setTimeout(r, DELAY_MS));
     }
+    process.stdout.write(`  [${intent.id}/${selected.length}] ${intent.text.slice(0, 48)} ... `);
+    let row: EvalRow | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        row = await runSingleIntent(intent);
+        break;
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const transient = /429|503|500|ENOTFOUND|ECONNRESET|LLM_RATE_LIMITED/i.test(msg);
+        if (attempt === 0 && transient) {
+          await new Promise((r) => setTimeout(r, 8000));
+          continue;
+        }
+        row = {
+          id: intent.id,
+          text: intent.text,
+          diet: intent.profile.diet,
+          allergens: intent.profile.allergens,
+          city: intent.profile.city,
+          passed: false,
+          violations: [`Runtime error: ${msg}`],
+          toolCallCount: 0,
+          toolsUsed: [],
+          latencyMs: 0,
+          costUsd: 0,
+          replySnippet: "",
+        };
+      }
+    }
+    rows.push(row!);
+    console.log(
+      row!.passed
+        ? `PASS (${row!.toolCallCount} tools, ${row!.latencyMs}ms)`
+        : `FAIL: ${row!.violations.join("; ")}`
+    );
   }
 
   const passedCount = rows.filter((r) => r.passed).length;

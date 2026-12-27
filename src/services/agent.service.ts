@@ -254,6 +254,7 @@ export async function runAgentTurn(options: {
   let lastProvider: string | undefined;
   let lastModel: string | undefined;
   let finalReply = "";
+  let streamedAnyDelta = false;
 
   let mcp: Awaited<ReturnType<typeof connectToMcpServer>> | null = null;
 
@@ -267,7 +268,12 @@ export async function runAgentTurn(options: {
         text: step === 0 ? "Thinking..." : "Reviewing tool results...",
       });
 
-      const llmRes = await callLlm(systemPrompt, llmMessages, mcp.tools);
+      let stepStreamedChars = 0;
+      const llmRes = await callLlm(systemPrompt, llmMessages, mcp.tools, (delta) => {
+        stepStreamedChars += delta.length;
+        streamedAnyDelta = true;
+        emit({ type: "delta", text: delta });
+      });
       lastProvider = llmRes.provider;
       lastModel = llmRes.model;
       totalInTokens += llmRes.inputTokens;
@@ -276,6 +282,10 @@ export async function runAgentTurn(options: {
 
       if (llmRes.toolCalls.length === 0) {
         finalReply = llmRes.text || "I checked your request. How would you like to proceed?";
+        if (stepStreamedChars === 0 && finalReply) {
+          emit({ type: "delta", text: finalReply });
+          streamedAnyDelta = true;
+        }
         break;
       }
 
@@ -449,12 +459,9 @@ export async function runAgentTurn(options: {
     if (!finalReply) {
       finalReply =
         "I reached the maximum tool steps for this turn. Please check your cart and let me know how you'd like to continue.";
-    }
-
-    // Stream text smoothly in readable chunks
-    const words = finalReply.split(/(\s+)/);
-    for (let i = 0; i < words.length; i += 4) {
-      emit({ type: "delta", text: words.slice(i, i + 4).join("") });
+      if (!streamedAnyDelta) {
+        emit({ type: "delta", text: finalReply });
+      }
     }
 
     const latencyMs = Date.now() - startMs;
@@ -493,7 +500,9 @@ export async function runAgentTurn(options: {
     const message = err instanceof Error ? err.message : "Agent execution failed.";
     const code = message.startsWith("LLM_NOT_CONFIGURED:")
       ? "LLM_NOT_CONFIGURED"
-      : "AGENT_ERROR";
+      : message.startsWith("LLM_RATE_LIMITED")
+        ? "LLM_RATE_LIMITED"
+        : "AGENT_ERROR";
     emit({ type: "error", code, message });
   } finally {
     if (mcp) {

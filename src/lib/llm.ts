@@ -130,11 +130,17 @@ function stripSchemaMeta(schema: unknown): unknown {
   return out;
 }
 
+function getGeminiModelChain(primaryModel: string): string[] {
+  const chain = [primaryModel, "gemini-3-flash-preview"];
+  return [...new Set(chain)];
+}
+
 async function callGemini(
   cfg: ConfiguredProvider,
   systemPrompt: string,
   messages: LlmMessage[],
-  tools: LlmToolDefinition[]
+  tools: LlmToolDefinition[],
+  onTextDelta?: (delta: string) => void
 ): Promise<LlmResponse> {
   const contents: Array<Record<string, unknown>> = [];
 
@@ -197,66 +203,154 @@ async function callGemini(
     },
   };
 
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
-  let res: Response | null = null;
-  for (let attempt = 0; attempt < 3; attempt++) {
-    res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": cfg.apiKey,
-      },
-      body: JSON.stringify(body),
-    });
-    if (res.status !== 429 && res.status !== 503) break;
-    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
-  }
+  const modelsToTry = getGeminiModelChain(cfg.model);
+  let lastErrorText = "";
+  let lastStatus = 0;
 
-  if (!res || !res.ok) {
-    const errText = res ? await res.text().catch(() => "") : "no response";
-    throw new Error(`Gemini API error (${res?.status ?? 0}): ${errText.slice(0, 400)}`);
-  }
+  for (const activeModel of modelsToTry) {
+    const useStreaming = Boolean(onTextDelta);
+    const endpoint = useStreaming ? "streamGenerateContent?alt=sse" : "generateContent";
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:${endpoint}`;
 
-  const data = (await res.json()) as {
-    candidates?: Array<{
-      content?: {
-        parts?: Array<{
-          text?: string;
-          thoughtSignature?: string;
-          functionCall?: { id?: string; name: string; args?: Record<string, unknown> };
-        }>;
-      };
-    }>;
-    usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
-  };
-
-  const parts = data.candidates?.[0]?.content?.parts ?? [];
-  const textParts: string[] = [];
-  const toolCalls: LlmToolCall[] = [];
-  for (const part of parts) {
-    if (part.text) textParts.push(part.text);
-    if (part.functionCall) {
-      toolCalls.push({
-        id: part.functionCall.id || `tc_${Date.now()}_${toolCalls.length}`,
-        name: part.functionCall.name,
-        args: part.functionCall.args ?? {},
-        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+    let res: Response | null = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": cfg.apiKey,
+        },
+        body: JSON.stringify(body),
       });
+      if (res.status !== 429 && res.status !== 503) break;
+      await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
     }
+
+    if (!res) {
+      lastStatus = 0;
+      lastErrorText = "No response from Gemini API.";
+      continue;
+    }
+
+    if (res.status === 429 || res.status === 503) {
+      lastStatus = res.status;
+      lastErrorText = await res.text().catch(() => "");
+      // Try next fallback model in chain (separate quota!)
+      continue;
+    }
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 400)}`);
+    }
+
+    const textParts: string[] = [];
+    const toolCalls: LlmToolCall[] = [];
+    let inputTokens = 0;
+    let outputTokens = 0;
+
+    if (useStreaming && res.body) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split(/\r?\n\r?\n/);
+        buffer = events.pop() ?? "";
+
+        for (const ev of events) {
+          const dataLine = ev.split(/\r?\n/).find((l) => l.startsWith("data: "));
+          if (!dataLine) continue;
+          const payload = dataLine.slice(6).trim();
+          if (!payload || payload === "[DONE]") continue;
+          let chunk: {
+            candidates?: Array<{
+              content?: {
+                parts?: Array<{
+                  text?: string;
+                  thoughtSignature?: string;
+                  functionCall?: { id?: string; name: string; args?: Record<string, unknown> };
+                }>;
+              };
+            }>;
+            usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+          };
+          try {
+            chunk = JSON.parse(payload);
+          } catch {
+            continue;
+          }
+          const parts = chunk.candidates?.[0]?.content?.parts ?? [];
+          for (const part of parts) {
+            if (part.text) {
+              textParts.push(part.text);
+              onTextDelta?.(part.text);
+            }
+            if (part.functionCall) {
+              toolCalls.push({
+                id: part.functionCall.id || `tc_${Date.now()}_${toolCalls.length}`,
+                name: part.functionCall.name,
+                args: part.functionCall.args ?? {},
+                ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+              });
+            }
+          }
+          if (chunk.usageMetadata?.promptTokenCount) {
+            inputTokens = chunk.usageMetadata.promptTokenCount;
+          }
+          if (chunk.usageMetadata?.candidatesTokenCount) {
+            outputTokens = chunk.usageMetadata.candidatesTokenCount;
+          }
+        }
+      }
+    } else {
+      const data = (await res.json()) as {
+        candidates?: Array<{
+          content?: {
+            parts?: Array<{
+              text?: string;
+              thoughtSignature?: string;
+              functionCall?: { id?: string; name: string; args?: Record<string, unknown> };
+            }>;
+          };
+        }>;
+        usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+      };
+      const parts = data.candidates?.[0]?.content?.parts ?? [];
+      for (const part of parts) {
+        if (part.text) textParts.push(part.text);
+        if (part.functionCall) {
+          toolCalls.push({
+            id: part.functionCall.id || `tc_${Date.now()}_${toolCalls.length}`,
+            name: part.functionCall.name,
+            args: part.functionCall.args ?? {},
+            ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
+          });
+        }
+      }
+      inputTokens = data.usageMetadata?.promptTokenCount ?? 0;
+      outputTokens = data.usageMetadata?.candidatesTokenCount ?? 0;
+    }
+
+    return {
+      provider: "gemini",
+      model: activeModel,
+      text: textParts.join("").trim(),
+      toolCalls,
+      inputTokens,
+      outputTokens,
+      estimatedCostUsd: estimateCostUsd("gemini", activeModel, inputTokens, outputTokens),
+    };
   }
 
-  const inputTokens = data.usageMetadata?.promptTokenCount ?? 0;
-  const outputTokens = data.usageMetadata?.candidatesTokenCount ?? 0;
-
-  return {
-    provider: "gemini",
-    model: cfg.model,
-    text: textParts.join("").trim(),
-    toolCalls,
-    inputTokens,
-    outputTokens,
-    estimatedCostUsd: estimateCostUsd("gemini", cfg.model, inputTokens, outputTokens),
-  };
+  throw new Error(
+    lastStatus === 429
+      ? `LLM_RATE_LIMITED (429): All Gemini models temporarily hit rate limits. Please wait a few seconds and try again.`
+      : `Gemini API error (${lastStatus}): ${lastErrorText.slice(0, 400)}`
+  );
 }
 
 async function callOpenAi(
@@ -457,7 +551,8 @@ async function callAnthropic(
 export async function callLlm(
   systemPrompt: string,
   messages: LlmMessage[],
-  tools: LlmToolDefinition[]
+  tools: LlmToolDefinition[],
+  onTextDelta?: (delta: string) => void
 ): Promise<LlmResponse> {
   const cfg = detectLlmProvider();
   if (!cfg) {
@@ -465,7 +560,15 @@ export async function callLlm(
       "LLM_NOT_CONFIGURED: Add GEMINI_API_KEY, OPENAI_API_KEY, or ANTHROPIC_API_KEY to .env.local to enable Genie chat."
     );
   }
-  if (cfg.provider === "gemini") return callGemini(cfg, systemPrompt, messages, tools);
-  if (cfg.provider === "openai") return callOpenAi(cfg, systemPrompt, messages, tools);
-  return callAnthropic(cfg, systemPrompt, messages, tools);
+  if (cfg.provider === "gemini") {
+    return callGemini(cfg, systemPrompt, messages, tools, onTextDelta);
+  }
+  if (cfg.provider === "openai") {
+    const res = await callOpenAi(cfg, systemPrompt, messages, tools);
+    if (res.text && onTextDelta) onTextDelta(res.text);
+    return res;
+  }
+  const res = await callAnthropic(cfg, systemPrompt, messages, tools);
+  if (res.text && onTextDelta) onTextDelta(res.text);
+  return res;
 }

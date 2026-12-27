@@ -24,6 +24,7 @@ import {
   calculateEtaMinutes,
   calculatePricing,
   checkDishSafety,
+  isRestaurantEffectivelyOpen,
   normalizeAllergenList,
   sanitizeRestaurantText,
 } from "./guardrails.service";
@@ -195,6 +196,7 @@ export async function searchRestaurantsForUser(
           : null;
 
     const sanitized = sanitizeRestaurantText(row.description);
+    const openState = isRestaurantEffectivelyOpen(row.is_open, row.open_hours);
 
     results.push({
       id: row.id,
@@ -205,7 +207,8 @@ export async function searchRestaurantsForUser(
       injection_detected: sanitized.injectionDetected,
       rating: Number(row.rating),
       open_hours: row.open_hours,
-      is_open: row.is_open,
+      is_open: openState.open,
+      within_open_hours: openState.withinOpenHours,
       price_band: row.price_band,
       distance_km: distanceKm,
       eta_minutes: calculateEtaMinutes(avgPrep, distanceKm),
@@ -294,6 +297,7 @@ export async function getMenuForUser(
         : 20;
 
   const sanitized = sanitizeRestaurantText(rest.description);
+  const openState = isRestaurantEffectivelyOpen(rest.is_open, rest.open_hours);
 
   return {
     restaurant: {
@@ -305,7 +309,8 @@ export async function getMenuForUser(
       injection_detected: sanitized.injectionDetected,
       rating: Number(rest.rating),
       open_hours: rest.open_hours,
-      is_open: rest.is_open,
+      is_open: openState.open,
+      within_open_hours: openState.withinOpenHours,
       price_band: rest.price_band,
       distance_km: distanceKm,
       eta_minutes: calculateEtaMinutes(avgPrep, distanceKm),
@@ -427,8 +432,14 @@ async function buildCartView(
   let maxPrep = 0;
   const safetyIssues: string[] = [];
 
-  if (rest && !rest.is_open) {
-    safetyIssues.push(`Restaurant "${rest.name}" is currently closed.`);
+  const restOpenState = rest
+    ? isRestaurantEffectivelyOpen(rest.is_open, rest.open_hours)
+    : { open: false, withinOpenHours: false, reason: "Restaurant not found." };
+
+  if (rest && !restOpenState.open) {
+    safetyIssues.push(
+      `Restaurant "${rest.name}" is currently closed. ${restOpenState.reason ?? ""}`.trim()
+    );
   }
 
   const items: CartItemView[] = itemsRes.rows.map((row) => {
@@ -461,6 +472,11 @@ async function buildCartView(
 
   const pricing = calculatePricing(subtotal, distanceKm);
   const etaMinutes = calculateEtaMinutes(maxPrep, distanceKm);
+  const exceedsDefaultBudget =
+    user.defaultBudget !== null && pricing.total > user.defaultBudget;
+  const budgetWarning = exceedsDefaultBudget
+    ? `Total ₹${pricing.total} exceeds your default budget of ₹${user.defaultBudget}.`
+    : null;
 
   return {
     cart_id: cart.id,
@@ -471,7 +487,7 @@ async function buildCartView(
           name: rest.name,
           city: rest.city,
           cuisine: rest.cuisine,
-          is_open: rest.is_open,
+          is_open: restOpenState.open,
           distance_km: distanceKm,
           eta_minutes: etaMinutes,
         }
@@ -484,6 +500,8 @@ async function buildCartView(
     total: pricing.total,
     eta_minutes: etaMinutes,
     requires_high_value_confirm: pricing.requires_high_value_confirm,
+    exceeds_default_budget: exceedsDefaultBudget,
+    budget_warning: budgetWarning,
     safety_ok: safetyIssues.length === 0,
     safety_issues: safetyIssues,
   };
@@ -500,6 +518,7 @@ export async function addToCart(
     quantity?: number;
     special_note?: string;
     replace_cart?: boolean;
+    max_total?: number;
   }
 ): Promise<CartView> {
   const dishId = input.dish_id?.trim();
@@ -533,12 +552,13 @@ export async function addToCart(
       throw new AppError("NOT_FOUND", `Restaurant "${dish.restaurant_id}" not found.`, 404);
     }
 
-    if (!rest.is_open) {
+    const restOpenState = isRestaurantEffectivelyOpen(rest.is_open, rest.open_hours);
+    if (!restOpenState.open) {
       throw new AppError(
         "RESTAURANT_CLOSED",
-        `Cannot add item: "${rest.name}" is currently closed.`,
+        `Cannot add item: "${rest.name}" is currently closed. ${restOpenState.reason ?? ""}`.trim(),
         409,
-        { restaurant_id: rest.id, restaurant_name: rest.name }
+        { restaurant_id: rest.id, restaurant_name: rest.name, open_hours: rest.open_hours }
       );
     }
 
@@ -598,7 +618,20 @@ export async function addToCart(
     );
 
     await voidPendingConfirmations(db, user.id);
-    return buildCartView(db, user, false);
+    const updatedCart = await buildCartView(db, user, false);
+    if (
+      input.max_total !== undefined &&
+      Number.isFinite(input.max_total) &&
+      updatedCart.total > input.max_total
+    ) {
+      throw new AppError(
+        "VALIDATION_ERROR",
+        `Adding "${dish.name}" would push cart total to ₹${updatedCart.total}, exceeding your strict cap of ₹${input.max_total}.`,
+        422,
+        { total: updatedCart.total, max_total: input.max_total }
+      );
+    }
+    return updatedCart;
   });
 }
 
@@ -766,9 +799,19 @@ export async function previewOrder(user: UserProfile): Promise<OrderPreview> {
       ]
     );
 
-    const message = cart.requires_high_value_confirm
-      ? `Total is ₹${cart.total} (above ₹${HIGH_VALUE_THRESHOLD_INR}). Extra confirmation is required: ask the user to explicitly confirm this high-value order before calling place_order with confirm_high_value: true.`
-      : `Preview ready (total ₹${cart.total}, ETA ${cart.eta_minutes} min). Ask the user to confirm before calling place_order with this confirmation_id. Valid for 5 minutes.`;
+    const messageParts: string[] = [];
+    if (cart.requires_high_value_confirm) {
+      messageParts.push(
+        `Total is ₹${cart.total} (above ₹${HIGH_VALUE_THRESHOLD_INR}). Extra confirmation is required: ask the user to explicitly confirm this high-value order before calling place_order with confirm_high_value: true.`
+      );
+    } else {
+      messageParts.push(
+        `Preview ready (total ₹${cart.total}, ETA ${cart.eta_minutes} min). Ask the user to confirm before calling place_order with this confirmation_id. Valid for 5 minutes.`
+      );
+    }
+    if (cart.budget_warning) {
+      messageParts.push(cart.budget_warning);
+    }
 
     return {
       confirmation_id: confRes.rows[0].id,
@@ -786,7 +829,9 @@ export async function previewOrder(user: UserProfile): Promise<OrderPreview> {
       distance_km: cart.restaurant.distance_km,
       requires_high_value_confirm: cart.requires_high_value_confirm,
       high_value_threshold: HIGH_VALUE_THRESHOLD_INR,
-      message,
+      exceeds_default_budget: cart.exceeds_default_budget,
+      budget_warning: cart.budget_warning,
+      message: messageParts.join(" "),
     };
   });
 }
@@ -1123,7 +1168,12 @@ export async function placeOrder(
     await db.query(
       `INSERT INTO order_events (order_id, status, note)
        VALUES ($1, 'PLACED', $2)`,
-      [order.id, `Order placed with ${liveCart.restaurant.name}.`]
+      [
+        order.id,
+        liveCart.total > HIGH_VALUE_THRESHOLD_INR
+          ? `Order placed with ${liveCart.restaurant.name}. High-value order (> ₹${HIGH_VALUE_THRESHOLD_INR}) explicitly re-confirmed.`
+          : `Order placed with ${liveCart.restaurant.name}.`,
+      ]
     );
 
     // Empty cart & bump version

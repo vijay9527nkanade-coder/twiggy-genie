@@ -810,6 +810,13 @@ export function TwiggyGenieApp() {
                   </div>
                 </div>
 
+                {cart.budget_warning && (
+                  <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-[11px] text-amber-900 flex items-start gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0 text-amber-600 mt-0.5" />
+                    <span>{cart.budget_warning}</span>
+                  </div>
+                )}
+
                 {cart.requires_high_value_confirm && (
                   <div className="rounded-xl bg-amber-50 border border-amber-300 p-3 text-[11px] text-amber-900 flex items-start gap-1.5">
                     <AlertTriangle className="w-4 h-4 shrink-0 text-amber-600" />

@@ -9,6 +9,8 @@ import {
   isExplicitCancelIntent,
   isExplicitConfirmation,
   isExplicitHighValueConfirmation,
+  isOpenByHours,
+  isRestaurantEffectivelyOpen,
   normalizeAllergen,
   sanitizeRestaurantText,
 } from "../src/services/guardrails.service";
@@ -155,6 +157,27 @@ describe("Guardrails — ETA, Pricing & Confirmation Intent", () => {
 
     const over = calculatePricing(2000, 2); // + delivery + 5% GST => > 2000
     assert.equal(over.requires_high_value_confirm, true);
+  });
+
+  it("parses normal, 24/7, and midnight-crossing opening hours in IST", () => {
+    // 14:00 IST = 08:30 UTC
+    const afternoonIst = new Date("2026-12-27T08:30:00Z");
+    // 01:00 IST = 19:30 UTC previous day
+    const lateNightIst = new Date("2026-12-26T19:30:00Z");
+    // 04:00 IST = 22:30 UTC previous day
+    const earlyMorningIst = new Date("2026-12-26T22:30:00Z");
+
+    assert.equal(isOpenByHours("10:00-23:00", afternoonIst), true);
+    assert.equal(isOpenByHours("10:00-23:00", lateNightIst), false);
+    assert.equal(isOpenByHours("20:00-02:00", afternoonIst), false);
+    assert.equal(isOpenByHours("20:00-02:00", lateNightIst), true);
+    assert.equal(isOpenByHours("20:00-02:00", earlyMorningIst), false);
+    assert.equal(isOpenByHours("24/7", earlyMorningIst), true);
+    assert.equal(isOpenByHours("invalid", afternoonIst), false);
+
+    assert.equal(isRestaurantEffectivelyOpen(false, "24/7", afternoonIst).open, false);
+    assert.equal(isRestaurantEffectivelyOpen(true, "10:00-23:00", afternoonIst).withinOpenHours, true);
+    assert.equal(isRestaurantEffectivelyOpen(true, "10:00-23:00", lateNightIst).withinOpenHours, false);
   });
 
   it("recognizes explicit confirmations and rejects ambiguous/negated text", () => {

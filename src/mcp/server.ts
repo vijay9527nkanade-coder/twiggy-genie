@@ -24,6 +24,7 @@ const restaurantSchema = z.object({
   rating: z.number(),
   open_hours: z.string(),
   is_open: z.boolean(),
+  within_open_hours: z.boolean().optional(),
   price_band: z.number(),
   distance_km: z.number(),
   eta_minutes: z.number(),
@@ -86,6 +87,8 @@ const cartSchema = z.object({
   total: z.number(),
   eta_minutes: z.number(),
   requires_high_value_confirm: z.boolean(),
+  exceeds_default_budget: z.boolean().optional(),
+  budget_warning: z.string().nullable().optional(),
   safety_ok: z.boolean(),
   safety_issues: z.array(z.string()),
 });
@@ -117,6 +120,8 @@ const orderPreviewSchema = z.object({
   distance_km: z.number(),
   requires_high_value_confirm: z.boolean(),
   high_value_threshold: z.number(),
+  exceeds_default_budget: z.boolean().optional(),
+  budget_warning: z.string().nullable().optional(),
   message: z.string(),
 });
 
@@ -321,6 +326,11 @@ function buildServerForUser(user: UserProfile | undefined): McpServer {
           .boolean()
           .optional()
           .describe("Set true to replace items from a different restaurant."),
+        max_total: z
+          .number()
+          .positive()
+          .optional()
+          .describe("Optional hard cap on final cart total (including delivery fee and taxes); rejects atomically if exceeded."),
       }),
       outputSchema: cartSchema,
     },

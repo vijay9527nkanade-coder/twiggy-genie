@@ -292,6 +292,64 @@ export function calculatePricing(subtotal: number, distanceKm: number): {
   };
 }
 
+export function isOpenByHours(openHours: string | null | undefined, now: Date = new Date()): boolean {
+  if (!openHours || typeof openHours !== "string") return false;
+  const trimmed = openHours.trim().toLowerCase();
+  if (trimmed === "24/7" || trimmed === "24 hours") return true;
+
+  const match = trimmed.match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})$/);
+  if (!match) return false;
+
+  const startH = Number(match[1]);
+  const startM = Number(match[2]);
+  const endH = Number(match[3]);
+  const endM = Number(match[4]);
+
+  if (
+    startH > 23 ||
+    startM > 59 ||
+    endH > 24 ||
+    endM > 59 ||
+    (endH === 24 && endM > 0)
+  ) {
+    return false;
+  }
+
+  // Convert current time to Asia/Kolkata (IST, UTC+5:30)
+  const istMs = now.getTime() + 5.5 * 60 * 60 * 1000;
+  const istDate = new Date(istMs);
+  const currentMinutes = istDate.getUTCHours() * 60 + istDate.getUTCMinutes();
+  const startMinutes = startH * 60 + startM;
+  const endMinutes = endH === 24 ? 24 * 60 : endH * 60 + endM;
+
+  if (startMinutes === endMinutes) return true; // 24-hour window
+  if (startMinutes < endMinutes) {
+    return currentMinutes >= startMinutes && currentMinutes < endMinutes;
+  }
+  // Midnight-crossing window, e.g. 20:00-02:00
+  return currentMinutes >= startMinutes || currentMinutes < endMinutes;
+}
+
+export function isRestaurantEffectivelyOpen(
+  isOpenFlag: boolean,
+  openHours: string | null | undefined,
+  now: Date = new Date()
+): { open: boolean; withinOpenHours: boolean; reason?: string } {
+  const withinOpenHours = isOpenByHours(openHours, now);
+  if (!isOpenFlag) {
+    return { open: false, withinOpenHours, reason: "Restaurant is currently marked closed." };
+  }
+  // Optional strict wall-clock enforcement (off by default so snapshot evals work 24/7)
+  if (process.env.ENFORCE_OPEN_HOURS === "true" && !withinOpenHours) {
+    return {
+      open: false,
+      withinOpenHours,
+      reason: `Outside opening hours (${openHours}).`,
+    };
+  }
+  return { open: true, withinOpenHours };
+}
+
 export function isExplicitConfirmation(text: string): boolean {
   const normalized = text
     .trim()
