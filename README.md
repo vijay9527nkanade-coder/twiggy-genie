@@ -1,5 +1,9 @@
 # Twiggy Genie — Safe AI Food Ordering & Remote MCP Server
 
+**Live App:** https://twiggy-genie-ecru-three.vercel.app  
+**Remote MCP Server:** https://twiggy-genie-ecru-three.vercel.app/mcp  
+**Eval Token Endpoint:** `POST https://twiggy-genie-ecru-three.vercel.app/api/eval/token`
+
 An allergen-safe, diet-aware food ordering platform built with **Next.js 16**, **PostgreSQL (Neon)**, and a **remote Streamable HTTP MCP server** (`@modelcontextprotocol/server` v2.6.0, MCP spec `2026-07-28` with stateless 2025 fallback).
 
 Every safety rule lives in **one shared service layer** (`src/services/`), used identically by the REST API, the `/mcp` server, and the Genie web chat agent. The LLM is never trusted for identity, price, safety, or order confirmation.

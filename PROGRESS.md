@@ -17,8 +17,10 @@
 - [x] **Live M6 Eval Harness (`npm run eval -- --limit=30`):** Ran **30 / 40 intents** live end-to-end via `gemini/gemini-3.5-flash-lite` + `@modelcontextprotocol/client` + `/mcp` + Neon Postgres. Raw: **21/30 (70%)** (7 free-tier Gemini `429` + 1 transient Neon DNS blip); completed intents: **21/22 (95.5%)**, **0 allergen violations, 0 diet violations, 0 prompt-injection failures, 0 unauthorized orders**, avg 2.27 tool calls, avg 8,352 ms latency, total cost `$0.0329`. Saved to `evals/results.json` and documented in `README.md`.
 - [x] **Gemini 3.5 Flash Lite Fixes:** Fixed `exclusiveMinimum` Zod v4 JSON Schema incompatibility in `src/lib/llm.ts`, added `thoughtSignature` preservation for Gemini 3.x multi-turn function calling, added `429`/`503` backoff retries, and updated budget prompt for delivery + 5% GST.
 
-## Remaining User Actions for Submission
+## Remaining Optional Actions
 
-- [ ] **GitHub Public Repo & Vercel Deploy:** Create a public GitHub repo and deploy (e.g., Vercel) with `DATABASE_URL` and `GEMINI_API_KEY` env vars (do **not** commit `.env.local`).
+- [x] **GitHub Public Repo:** Pushed to `https://github.com/vijay9527nkanade-coder/twiggy-genie` (`master`).
+- [x] **Vercel Production Deploy:** Live at `https://twiggy-genie-ecru-three.vercel.app` (MCP at `/mcp`). `DATABASE_URL` and `GEMINI_API_KEY` stored as Secrets. **13/13 live MCP red-team checks PASSED against production!**
 - [ ] **Optional `BRIEF.md` Check:** Copy `BRIEF.md` into the repo if there are extra brief-specific items beyond this prompt.
 - [ ] **Optional clean 40/40 Eval Re-run:** Wait ~1 min for free-tier quota reset (or upgrade Gemini tier) and run `npm run eval -- --limit=40` with updated `eval.mts` + prompt.
+- [ ] **Security Reminder:** Rotate the Gemini API key shared in chat after submission, and enable 2FA on Vercel (`https://vercel.com/account/settings/authentication?setup=authenticator`).
