@@ -1,4 +1,4 @@
-﻿import { CITY_COORDINATES } from "@/lib/constants";
+import { CITY_COORDINATES } from "@/lib/constants";
 import { errorResponse } from "@/lib/http";
 import type { UserProfile } from "@/lib/types";
 import { requireUserFromRequest } from "@/services/auth.service";

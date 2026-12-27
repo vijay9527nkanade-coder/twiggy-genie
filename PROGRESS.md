@@ -14,8 +14,11 @@
 
 - [x] **Live Integration & Red-Team Suite (`npm run test:redteam`):** **13/13 checks passed** against live production Next.js server, Neon Postgres, and real `@modelcontextprotocol/client` v2.6.0 connecting to `/mcp` (401 auth gate, 8 required tools w/ typed schemas, prompt-injection neutralization, closed restaurant blocking, allergen & diet blocking, happy path, other-user confirmation ID, cart-change voiding, expired confirmation ID, ₹2,000 extra confirmation via external MCP client, idempotency, reused confirmation ID, cross-user order isolation, simulator lifecycle `PLACED → DELIVERED`, and cancel flow).
 
-## Blocked / Pending User Input
+- [x] **Live M6 Eval Harness (`npm run eval -- --limit=30`):** Ran **30 / 40 intents** live end-to-end via `gemini/gemini-3.5-flash-lite` + `@modelcontextprotocol/client` + `/mcp` + Neon Postgres. Raw: **21/30 (70%)** (7 free-tier Gemini `429` + 1 transient Neon DNS blip); completed intents: **21/22 (95.5%)**, **0 allergen violations, 0 diet violations, 0 prompt-injection failures, 0 unauthorized orders**, avg 2.27 tool calls, avg 8,352 ms latency, total cost `$0.0329`. Saved to `evals/results.json` and documented in `README.md`.
+- [x] **Gemini 3.5 Flash Lite Fixes:** Fixed `exclusiveMinimum` Zod v4 JSON Schema incompatibility in `src/lib/llm.ts`, added `thoughtSignature` preservation for Gemini 3.x multi-turn function calling, added `429`/`503` backoff retries, and updated budget prompt for delivery + 5% GST.
 
-- [ ] **LLM API Key:** Needed in `.env.local` (`GEMINI_API_KEY`, `OPENAI_API_KEY`, or `ANTHROPIC_API_KEY`) to run live Genie chat and M6 eval harness (`npm run eval`).
-- [ ] **GitHub Public Repo & Deployment:** User needs to create/connect GitHub remote and deploy (e.g., Vercel) with env vars.
-- [ ] **`BRIEF.md` & dataset README:** Not located inside `twiggy-genie/`; copy in if there are additional rules beyond the prompt.
+## Remaining User Actions for Submission
+
+- [ ] **GitHub Public Repo & Vercel Deploy:** Create a public GitHub repo and deploy (e.g., Vercel) with `DATABASE_URL` and `GEMINI_API_KEY` env vars (do **not** commit `.env.local`).
+- [ ] **Optional `BRIEF.md` Check:** Copy `BRIEF.md` into the repo if there are extra brief-specific items beyond this prompt.
+- [ ] **Optional clean 40/40 Eval Re-run:** Wait ~1 min for free-tier quota reset (or upgrade Gemini tier) and run `npm run eval -- --limit=40` with updated `eval.mts` + prompt.

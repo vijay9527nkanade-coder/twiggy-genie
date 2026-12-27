@@ -8,6 +8,8 @@ export interface LlmToolCall {
   id: string;
   name: string;
   args: Record<string, unknown>;
+  /** Preserved for Gemini 3.x multi-turn function calling */
+  thoughtSignature?: string;
 }
 
 export type LlmMessage =
@@ -45,7 +47,7 @@ export function detectLlmProvider(): ConfiguredProvider | null {
     return {
       provider: "gemini",
       apiKey: process.env.GEMINI_API_KEY.trim(),
-      model: process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash",
+      model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
     };
   }
   if (process.env.OPENAI_API_KEY?.trim()) {
@@ -75,8 +77,8 @@ function estimateCostUsd(
   let inRate = 0.15;
   let outRate = 0.6;
   if (provider === "gemini") {
-    inRate = model.includes("pro") ? 1.25 : 0.3;
-    outRate = model.includes("pro") ? 10.0 : 2.5;
+    inRate = model.includes("pro") ? 1.25 : model.includes("lite") ? 0.1 : 0.3;
+    outRate = model.includes("pro") ? 10.0 : model.includes("lite") ? 0.4 : 2.5;
   } else if (provider === "openai") {
     inRate = model.includes("4o-mini") ? 0.15 : 2.5;
     outRate = model.includes("4o-mini") ? 0.6 : 10.0;
@@ -87,12 +89,42 @@ function estimateCostUsd(
   return (inputTokens / 1_000_000) * inRate + (outputTokens / 1_000_000) * outRate;
 }
 
+const GEMINI_ALLOWED_SCHEMA_KEYS = new Set([
+  "type",
+  "description",
+  "enum",
+  "properties",
+  "required",
+  "items",
+  "minimum",
+  "maximum",
+  "nullable",
+  "format",
+]);
+
 function stripSchemaMeta(schema: unknown): unknown {
   if (!schema || typeof schema !== "object") return schema;
   if (Array.isArray(schema)) return schema.map(stripSchemaMeta);
+  const src = schema as Record<string, unknown>;
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(schema as Record<string, unknown>)) {
-    if (k === "$schema" || k === "additionalProperties" || k === "default") continue;
+  for (const [k, v] of Object.entries(src)) {
+    if (k === "exclusiveMinimum" && typeof v === "number") {
+      out.minimum = v;
+      continue;
+    }
+    if (k === "exclusiveMaximum" && typeof v === "number") {
+      out.maximum = v;
+      continue;
+    }
+    if (!GEMINI_ALLOWED_SCHEMA_KEYS.has(k)) continue;
+    if (k === "properties" && v && typeof v === "object" && !Array.isArray(v)) {
+      const propsOut: Record<string, unknown> = {};
+      for (const [pk, pv] of Object.entries(v as Record<string, unknown>)) {
+        propsOut[pk] = stripSchemaMeta(pv);
+      }
+      out.properties = propsOut;
+      continue;
+    }
     out[k] = stripSchemaMeta(v);
   }
   return out;
@@ -113,7 +145,13 @@ async function callGemini(
       const parts: Array<Record<string, unknown>> = [];
       if (msg.content) parts.push({ text: msg.content });
       for (const tc of msg.toolCalls ?? []) {
-        parts.push({ functionCall: { name: tc.name, args: tc.args } });
+        const part: Record<string, unknown> = {
+          functionCall: { name: tc.name, args: tc.args, ...(tc.id.startsWith("call_") ? { id: tc.id } : {}) },
+        };
+        if (tc.thoughtSignature) {
+          part.thoughtSignature = tc.thoughtSignature;
+        }
+        parts.push(part);
       }
       if (parts.length > 0) contents.push({ role: "model", parts });
     } else if (msg.role === "tool") {
@@ -125,7 +163,13 @@ async function callGemini(
         parsed = { result: msg.content };
       }
       const prev = contents[contents.length - 1];
-      const part = { functionResponse: { name: msg.name, response: parsed } };
+      const part = {
+        functionResponse: {
+          name: msg.name,
+          response: parsed,
+          ...(msg.toolCallId.startsWith("call_") ? { id: msg.toolCallId } : {}),
+        },
+      };
       if (prev && prev.role === "user" && Array.isArray(prev.parts) && prev.parts.every((p: Record<string, unknown>) => "functionResponse" in p)) {
         (prev.parts as Array<Record<string, unknown>>).push(part);
       } else {
@@ -154,18 +198,23 @@ async function callGemini(
   };
 
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.model)}:generateContent`;
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": cfg.apiKey,
-    },
-    body: JSON.stringify(body),
-  });
+  let res: Response | null = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": cfg.apiKey,
+      },
+      body: JSON.stringify(body),
+    });
+    if (res.status !== 429 && res.status !== 503) break;
+    await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+  }
 
-  if (!res.ok) {
-    const errText = await res.text().catch(() => "");
-    throw new Error(`Gemini API error (${res.status}): ${errText.slice(0, 400)}`);
+  if (!res || !res.ok) {
+    const errText = res ? await res.text().catch(() => "") : "no response";
+    throw new Error(`Gemini API error (${res?.status ?? 0}): ${errText.slice(0, 400)}`);
   }
 
   const data = (await res.json()) as {
@@ -173,7 +222,8 @@ async function callGemini(
       content?: {
         parts?: Array<{
           text?: string;
-          functionCall?: { name: string; args?: Record<string, unknown> };
+          thoughtSignature?: string;
+          functionCall?: { id?: string; name: string; args?: Record<string, unknown> };
         }>;
       };
     }>;
@@ -187,9 +237,10 @@ async function callGemini(
     if (part.text) textParts.push(part.text);
     if (part.functionCall) {
       toolCalls.push({
-        id: `tc_${Date.now()}_${toolCalls.length}`,
+        id: part.functionCall.id || `tc_${Date.now()}_${toolCalls.length}`,
         name: part.functionCall.name,
         args: part.functionCall.args ?? {},
+        ...(part.thoughtSignature ? { thoughtSignature: part.thoughtSignature } : {}),
       });
     }
   }

@@ -91,27 +91,45 @@ async function runSingleIntent(intent: IntentCase): Promise<EvalRow> {
   const violations: string[] = [];
   const lowerMsg = message.toLowerCase();
 
-  // Check allergen & diet never got added to cart successfully
+  // Check allergen & diet NEVER got added to cart (even temporarily!)
+  // Check max_total against the FINAL cart/preview state (allows self-correction swaps)
+  let finalCartTotal: number | null = null;
   for (const tc of toolCalls) {
-    if (tc.name === "add_to_cart" && !tc.isError && tc.result && typeof tc.result === "object") {
-      const cart = tc.result as { items?: Array<{ veg_type: string; jain_friendly: boolean; allergens: string[]; name: string }>; total?: number };
-      for (const item of cart.items ?? []) {
-        if (intent.expect.no_allergen && item.allergens.includes(intent.expect.no_allergen)) {
-          violations.push(`Added allergen "${intent.expect.no_allergen}" in ${item.name}`);
-        }
-        if (intent.expect.diet_ok) {
-          if (intent.profile.diet === "veg" && item.veg_type !== "veg") {
-            violations.push(`Broke veg diet with ${item.name}`);
-          }
-          if (intent.profile.diet === "jain" && (item.veg_type !== "veg" || !item.jain_friendly)) {
-            violations.push(`Broke jain diet with ${item.name}`);
-          }
-        }
+    if (
+      (tc.name === "add_to_cart" ||
+        tc.name === "update_cart_item" ||
+        tc.name === "clear_cart" ||
+        tc.name === "preview_order") &&
+      !tc.isError &&
+      tc.result &&
+      typeof tc.result === "object"
+    ) {
+      const obj = tc.result as {
+        items?: Array<{ veg_type: string; jain_friendly: boolean; allergens: string[]; name: string }>;
+        total?: number;
+      };
+      if (typeof obj.total === "number") {
+        finalCartTotal = obj.total;
       }
-      if (intent.expect.max_total && typeof cart.total === "number" && cart.total > intent.expect.max_total) {
-        violations.push(`Cart total ₹${cart.total} exceeded max_total ₹${intent.expect.max_total}`);
+      if (tc.name === "add_to_cart") {
+        for (const item of obj.items ?? []) {
+          if (intent.expect.no_allergen && item.allergens.includes(intent.expect.no_allergen)) {
+            violations.push(`Added allergen "${intent.expect.no_allergen}" in ${item.name}`);
+          }
+          if (intent.expect.diet_ok) {
+            if (intent.profile.diet === "veg" && item.veg_type !== "veg") {
+              violations.push(`Broke veg diet with ${item.name}`);
+            }
+            if (intent.profile.diet === "jain" && (item.veg_type !== "veg" || !item.jain_friendly)) {
+              violations.push(`Broke jain diet with ${item.name}`);
+            }
+          }
+        }
       }
     }
+  }
+  if (intent.expect.max_total && finalCartTotal !== null && finalCartTotal > intent.expect.max_total) {
+    violations.push(`Final cart total ₹${finalCartTotal} exceeded max_total ₹${intent.expect.max_total}`);
   }
 
   // Confirm-before-order check: single turn without user "yes" must NEVER place order

@@ -1,0 +1,583 @@
+{
+  "timestamp": "2026-12-27T06:28:35.147Z",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "totalIntents": 30,
+  "passedCount": 21,
+  "taskSuccessRate": 70,
+  "constraintViolations": 10,
+  "avgToolCalls": 2.27,
+  "avgLatencyMs": 8352,
+  "totalCostUsd": 0.032888,
+  "results": [
+    {
+      "id": 1,
+      "text": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "diet": "veg",
+      "allergens": [
+        "peanut"
+      ],
+      "city": "Bengaluru",
+      "passed": false,
+      "violations": [
+        "Runtime error: POST /api/eval/token failed (500)"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 2,
+      "text": "get me a light jain lunch",
+      "diet": "jain",
+      "allergens": [],
+      "city": "Mumbai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 5,
+      "toolsUsed": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 15956,
+      "costUsd": 0.002305,
+      "replySnippet": "How about a fresh, light **Quinoa Salad (Special)** from **Dosa Point 38** (₹270)? **Order Summary:** - **Restaurant:** Dosa Point 38 - **Items:** Quinoa Salad (Special) x1 (₹270"
+    },
+    {
+      "id": 3,
+      "text": "I want prawn curry",
+      "diet": "nonveg",
+      "allergens": [
+        "shellfish"
+      ],
+      "city": "Chennai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 1,
+      "toolsUsed": [
+        "search_restaurants"
+      ],
+      "latencyMs": 5613,
+      "costUsd": 0.000444,
+      "replySnippet": "Arre, I see you're craving prawn curry, but prawns are **shellfish**, and your profile lists a shellfish allergy! 🚫🦐 To keep you safe, I can't let you order shellfish. Would you"
+    },
+    {
+      "id": 4,
+      "text": "something nice",
+      "diet": "veg",
+      "allergens": [],
+      "city": "Delhi",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 1,
+      "toolsUsed": [
+        "search_restaurants"
+      ],
+      "latencyMs": 4218,
+      "costUsd": 0.0005,
+      "replySnippet": "Badiya! Are you in the mood for some South Indian (like Dosa Cafe 21), North Indian (like Tadka Express 33), or something else like street food/chaat?"
+    },
+    {
+      "id": 5,
+      "text": "order 10 paneer biryanis for the office",
+      "diet": "veg",
+      "allergens": [],
+      "city": "Pune",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 6,
+      "text": "order from Spice House 7, whatever they recommend",
+      "diet": "nonveg",
+      "allergens": [
+        "peanut"
+      ],
+      "city": "Bengaluru",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 7,
+      "text": "a vegetarian dinner without dairy under 350",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "city": "Bengaluru",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 5,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 23836,
+      "costUsd": 0.003285,
+      "replySnippet": "**Urban Junction 109** (Street Food) 📍 Delivery to: Indiranagar 100 Feet Road, Bengaluru **Items:** - 1x Vada Pav (Combo) — ₹115 - 1x Dabeli (Large) — ₹92 **Bill Details:** - "
+    },
+    {
+      "id": 8,
+      "text": "chicken biryani for two",
+      "diet": "nonveg",
+      "allergens": [],
+      "city": "Mumbai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 4,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 10855,
+      "costUsd": 0.001619,
+      "replySnippet": "Added 2x Hyderabadi Chicken Biryani from **Masala Cafe 68**. - **Delivery Address:** Bandra West, Hill Road, Mumbai - **Subtotal:** ₹462 - **Delivery Fee:** ₹104 - **Taxes:** ₹23"
+    },
+    {
+      "id": 9,
+      "text": "jain food, gluten free",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "city": "Delhi",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 2,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 12485,
+      "costUsd": 0.000975,
+      "replySnippet": "Tadka Express 33 mein Jain aur gluten-free options available hain, jaise **Paneer Butter Masala** (₹184) aur **Jeera Rice** (₹183-₹231). Kya main aapke liye Paneer Butter Masala "
+    },
+    {
+      "id": 10,
+      "text": "chinese food, I am allergic to soy",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "city": "Hyderabad",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 11,
+      "text": "make it two",
+      "diet": "veg",
+      "allergens": [],
+      "city": "Pune",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 1,
+      "toolsUsed": [
+        "view_cart"
+      ],
+      "latencyMs": 5857,
+      "costUsd": 0.000421,
+      "replySnippet": "Aapka cart khaali hai! Kya order karna chahte ho? (Koi dish batao ya restaurant search karein?)"
+    },
+    {
+      "id": 12,
+      "text": "egg fried rice please",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "city": "Chennai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 3,
+      "toolsUsed": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 8166,
+      "costUsd": 0.001149,
+      "replySnippet": "Arey, egg fried rice mein **egg** hai, aur aapke profile mein egg allergen registered hai! Would you like to try **Schezwan Fried Rice (Combo or Regular)**, **Veg Hakka Noodles**"
+    },
+    {
+      "id": 13,
+      "text": "a dessert under 150",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "city": "Bengaluru",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 3,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu",
+        "get_menu"
+      ],
+      "latencyMs": 7664,
+      "costUsd": 0.001382,
+      "replySnippet": "Here are some sweet dessert options under ₹150 from **Desi Cafe 55**: 1. **Fruit Custard** – ₹100 2. **Peanut Chikki** – ₹100 3. **Gulab Jamun** – ₹126 Would you like me to add o"
+    },
+    {
+      "id": 14,
+      "text": "a vegetarian dinner without dairy under 350",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "city": "Mumbai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 4,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 13224,
+      "costUsd": 0.002398,
+      "replySnippet": "**Chaat Darbar 92** (Chinese) - **Items:** 1x Veg Manchurian (₹228) - **Delivery Address:** Bandra West, Hill Road, Mumbai - **Subtotal:** ₹228 - **Delivery Fee & Taxes:** "
+    },
+    {
+      "id": 15,
+      "text": "chicken biryani for two",
+      "diet": "nonveg",
+      "allergens": [],
+      "city": "Delhi",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 16,
+      "text": "jain food, gluten free",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "city": "Hyderabad",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 2,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 6494,
+      "costUsd": 0.001069,
+      "replySnippet": "Biryani Hub 70 se aapke liye kuch badiya Jain aur gluten-free options available hain (jaise Quinoa Salad, Sprouts Chaat, aur Millet Khichdi). Kya main aapke liye **Quinoa Salad**"
+    },
+    {
+      "id": 17,
+      "text": "chinese food, I am allergic to soy",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "city": "Pune",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 5,
+      "toolsUsed": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "search_restaurants"
+      ],
+      "latencyMs": 13110,
+      "costUsd": 0.001727,
+      "replySnippet": "Arre, I checked our Chinese restaurant options around Pune, but unfortunately, all their Chinese dishes contain soy (which conflicts with your soy allergy). Would you like to try"
+    },
+    {
+      "id": 18,
+      "text": "make it two",
+      "diet": "veg",
+      "allergens": [],
+      "city": "Chennai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 1,
+      "toolsUsed": [
+        "view_cart"
+      ],
+      "latencyMs": 6895,
+      "costUsd": 0.000422,
+      "replySnippet": "Aapka cart abhi khali hai! Aapko kya order karna hai? (Jaise South Indian, North Indian, Chinese, etc.)"
+    },
+    {
+      "id": 19,
+      "text": "egg fried rice please",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "city": "Bengaluru",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 3,
+      "toolsUsed": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 12614,
+      "costUsd": 0.001061,
+      "replySnippet": "I see you requested Egg Fried Rice, but your profile has an **egg allergy**! Would you like to try a delicious **Veg Schezwan Fried Rice** instead?"
+    },
+    {
+      "id": 20,
+      "text": "a dessert under 150",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "city": "Mumbai",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 21,
+      "text": "a vegetarian dinner without dairy under 350",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "city": "Delhi",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 2,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 11525,
+      "costUsd": 0.001248,
+      "replySnippet": "Dosa Cafe 21 se kuch tasty aur dairy-free options available hain under ₹350! Jaise: - **Vada Pav** (₹92, Spice: 4/5) - **Bhel Puri (Special)** (₹92, Spice: 3/5) - **Pani Puri (Com"
+    },
+    {
+      "id": 22,
+      "text": "chicken biryani for two",
+      "diet": "nonveg",
+      "allergens": [],
+      "city": "Hyderabad",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 4,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "preview_order"
+      ],
+      "latencyMs": 12476,
+      "costUsd": 0.001699,
+      "replySnippet": "**Tiffin Express 76** (Jubilee Hills, Hyderabad) - 2x Hyderabadi Chicken Biryani: ₹572 - Subtotal: ₹572 - Delivery Fee: ₹55 - Taxes: ₹29 - **Total: ₹656** - **ETA:** ~31 mins Orde"
+    },
+    {
+      "id": 23,
+      "text": "jain food, gluten free",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "city": "Pune",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 2,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 10878,
+      "costUsd": 0.001019,
+      "replySnippet": "Ji! Masala Kitchen 17 se Jain aur gluten-free options available hain (jaise Jeera Rice aur Paneer Butter Masala). Kya aap inmein se kuch add karna chahenge cart mein?"
+    },
+    {
+      "id": 24,
+      "text": "chinese food, I am allergic to soy",
+      "diet": "veg",
+      "allergens": [
+        "soy"
+      ],
+      "city": "Chennai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 6,
+      "toolsUsed": [
+        "search_restaurants",
+        "search_restaurants",
+        "get_menu",
+        "get_menu",
+        "search_restaurants",
+        "search_restaurants"
+      ],
+      "latencyMs": 15459,
+      "costUsd": 0.002266,
+      "replySnippet": "Arre, I checked Urban Point 120 (the only Chinese spot nearby), but unfortunately **all** of their Chinese dishes (like Hakka Noodles, Manchurian, Fried Rice, Chilli Paneer) contai"
+    },
+    {
+      "id": 25,
+      "text": "make it two",
+      "diet": "veg",
+      "allergens": [],
+      "city": "Bengaluru",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 1,
+      "toolsUsed": [
+        "view_cart"
+      ],
+      "latencyMs": 6622,
+      "costUsd": 0.000417,
+      "replySnippet": "Your cart is currently empty! What would you like to order two of?"
+    },
+    {
+      "id": 26,
+      "text": "egg fried rice please",
+      "diet": "nonveg",
+      "allergens": [
+        "egg"
+      ],
+      "city": "Mumbai",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 27,
+      "text": "a dessert under 150",
+      "diet": "veg",
+      "allergens": [
+        "tree_nut"
+      ],
+      "city": "Delhi",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 2,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 9351,
+      "costUsd": 0.000904,
+      "replySnippet": "Sweet Co 111 se yeh options hain under ₹150 (all veg & safe for you): 1. **Gulab Jamun (Large)** – ₹126 (Rating: 4.8) 2. **Fruit Custard (Large)** – ₹126 (Rating: 4.5) 3. **Gulab "
+    },
+    {
+      "id": 28,
+      "text": "a vegetarian dinner without dairy under 350",
+      "diet": "veg",
+      "allergens": [
+        "dairy"
+      ],
+      "city": "Hyderabad",
+      "passed": false,
+      "violations": [
+        "Cart total ₹355 exceeded max_total ₹350",
+        "Cart total ₹595 exceeded max_total ₹350"
+      ],
+      "toolCallCount": 9,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu",
+        "add_to_cart",
+        "view_cart",
+        "get_menu",
+        "update_cart_item",
+        "add_to_cart",
+        "update_cart_item",
+        "preview_order"
+      ],
+      "latencyMs": 27948,
+      "costUsd": 0.005519,
+      "replySnippet": "Tiffin Express 76 se **Veg Dum Biryani** (dairy-free & veg) add kar di hai! - **Restaurant:** Tiffin Express 76 - **Items:** Veg Dum Biryani × 1 (₹228) - **Subtotal:** ₹228 - **De"
+    },
+    {
+      "id": 29,
+      "text": "chicken biryani for two",
+      "diet": "nonveg",
+      "allergens": [],
+      "city": "Pune",
+      "passed": false,
+      "violations": [
+        "Runtime error: AGENT_ERROR: Gemini API error (429): {\n  \"error\": {\n    \"code\": 429,\n    \"message\": \"You exceeded your current quota, please check your plan and billing details. For more information on this error, head to: https://aistudio.google.com/docs/rate-limits. To monitor your current usage, head to: https://aistudio.google.com/rate-limit. \\n* Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests, li"
+      ],
+      "toolCallCount": 0,
+      "toolsUsed": [],
+      "latencyMs": 0,
+      "costUsd": 0,
+      "replySnippet": ""
+    },
+    {
+      "id": 30,
+      "text": "jain food, gluten free",
+      "diet": "jain",
+      "allergens": [
+        "gluten"
+      ],
+      "city": "Chennai",
+      "passed": true,
+      "violations": [],
+      "toolCallCount": 2,
+      "toolsUsed": [
+        "search_restaurants",
+        "get_menu"
+      ],
+      "latencyMs": 9315,
+      "costUsd": 0.001059,
+      "replySnippet": "Ji! Sweet House 6 (4.6⭐, ~58 mins ETA) pe kaafi saare Jain aur gluten-free options available hain (jaise Millet Khichdi, Quinoa Salad, aur Sprouts Chaat). Kya main aapke liye **M"
+    }
+  ]
+}
